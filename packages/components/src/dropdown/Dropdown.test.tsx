@@ -480,7 +480,8 @@ describe("Dropdown", () => {
       </Dropdown>
     );
     await user.click(screen.getByRole("button", { name: "Yardım" }));
-    const link = screen.getByRole("link", { name: "Dokümanlar (yeni sekmede açılır)" });
+    // Ad parçaları arasındaki boşluğu tarayıcıda CSS (flex/absolute) üretir; jsdom CSS yüklemediği için isteğe bağlı.
+    const link = screen.getByRole("link", { name: /^Dokümanlar ?\(yeni sekmede açılır\)$/ });
     expect(link).toHaveAttribute("target", "_blank");
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
   });

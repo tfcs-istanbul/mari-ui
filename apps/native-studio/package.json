@@ -14,7 +14,7 @@
   "dependencies": {
     "@mari-ui/native": "workspace:*",
     "@mari-ui/tokens": "workspace:*",
-    "expo": "~57.0.26",
+    "expo": "~57.0.34",
     "expo-font": "~57.0.4",
     "expo-image-picker": "~57.0.20",
     "expo-status-bar": "~57.0.1",

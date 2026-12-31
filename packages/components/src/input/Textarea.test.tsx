@@ -32,19 +32,25 @@ describe("Textarea", () => {
 
   it("autoSize maxRows'u aşınca yüksekliği kıstırır ve kaydırma açar (eskiden hiç uygulanmıyordu)", () => {
     const scroll = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(400);
+    const padding = document.head.appendChild(document.createElement("style"));
+    padding.textContent = "textarea { padding: 2px }";
     render(<Textarea aria-label="Not" autoSize={{ minRows: 2, maxRows: 4 }} defaultValue={"a\nb\nc\nd\ne\nf"} />);
     const textarea = screen.getByRole("textbox");
-    // jsdom: line-height "normal" → 20px varsayılan, textarea dolgusu 2+2px; 4 satır = 84px.
+    // jsdom: line-height "normal" → 20px varsayılan, dolgu 2+2px; 4 satır = 84px.
     expect(textarea.style.height).toBe("84px");
     expect(textarea.style.overflowY).toBe("auto");
     expect(textarea).toHaveClass("resize-none");
+    padding.remove();
     scroll.mockRestore();
   });
 
   it("autoSize minRows'un altına inmez", () => {
     const scroll = vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(10);
+    const padding = document.head.appendChild(document.createElement("style"));
+    padding.textContent = "textarea { padding: 2px }";
     render(<Textarea aria-label="Not" autoSize={{ minRows: 3 }} />);
     expect(screen.getByRole("textbox").style.height).toBe("64px");
+    padding.remove();
     scroll.mockRestore();
   });
 

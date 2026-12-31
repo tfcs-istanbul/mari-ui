@@ -139,7 +139,8 @@ describe("Breadcrumb", () => {
 
   it("target=_blank öğe güvenli rel taşır ve yeni sekmede açıldığını duyurur", () => {
     render(<Breadcrumb items={[{ title: "Yardım", href: "https://yardim.example.com", target: "_blank" }, { title: "SSS" }]} />);
-    const link = screen.getByRole("link", { name: "Yardım (yeni sekmede açılır)" });
+    // Ad parçaları arasındaki boşluğu tarayıcıda CSS (flex/absolute) üretir; jsdom CSS yüklemediği için isteğe bağlı.
+    const link = screen.getByRole("link", { name: /^Yardım ?\(yeni sekmede açılır\)$/ });
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
   });
 });

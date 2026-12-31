@@ -2,18 +2,20 @@
 
 Bu monorepo `pnpm audit`i CI'da (`.github/workflows/ci.yml`) her push/PR'da çalıştırır. Eşik **`critical`**te tutuluyor — bugün itibarıyla 0.
 
-## Bilinen, kabul edilmiş risk (2026-10-14 itibarıyla `pnpm audit`: 0 kritik)
+## Bilinen, kabul edilmiş risk
 
-Hepsi yalnız **geliştirme/build araçlarında**; yayınlanan `@mari-ui/*` paketlerinin içinde ya da bağımlılıklarında yok. `pnpm audit` (eşiksiz) bunları gösterir, CI'ı KIRMAZ (eşik `critical`).
+Yok (son tarama: 2026-12-31, `pnpm audit`: 0 bulgu). Yama çıkmayan ya da kırıcı olduğu için ertelenen bir bulgu olursa buraya paket, seviye, kaynağı ve neden kabul edildiği yazılır.
 
-| Paket | Seviye | Nereden | Neden kabul |
-|---|---|---|---|
-| `image-size` 1.2.1 | high ×2 | `react-native > metro` (asset bundler) | Yama 2.x'te, ama 2.x varsayılan dışa aktarımı ve dosya yoluyla okumayı kaldırdı — Metro bunları kullanıyor; zorlamak native-studio'nun görsel paketlemesini kırar. Yalnız kendi görsellerimizi işler. Metro 2.x'e geçince kalkar. |
-| `node-forge` 1.4.0 | high | `apps/native-studio > expo` | Yayınlanmış yama yok (son sürüm etkilenen). Yalnız native-studio geliştirme uygulaması. |
-| `braces` 3.0.3 | high | `@parcel/watcher`, `react-native` CLI | Yayınlanmış yama yok. Dosya izleme / CLI glob'ları, kullanıcı girdisi almaz. |
-| `sprintf-js` 1.0.3 | moderate | `@storybook/test-runner > jest` | Yayınlanmış yama yok. Yalnız test koşucusu. |
+## 2026-12-31'de düzeltilenler (73 bulgu → 0)
 
-2026-10-14'te düzeltilenler: `vitest` 3 → 4.1.11 (tinypool kritik ×2 + vitest/mocker), `next` 16.4.0 (stüdyo; kritik dahil 7 advisory), override'larla `shell-quote` (kritik), `brace-expansion` (1.x/2.x/5.x), `source-map-js`, `sharp` — 28 bulgu → 5.
+Bulguların hiçbiri yayınlanan `@mari-ui/*` paketlerinin kendi bağımlılıklarında değildi; hepsi geliştirme/test/derleme ağacındaydı.
+
+- **Doğrudan yükseltme:** `next` 16.5.3, `vite` 8.4.6 (kritik), `pnpm` 12.31.0 (kritik), `expo` 57.0.34, `ts-morph` 29, `jsdom` 29.1.1.
+- **Aynı major içinde override:** `cross-spawn` (kritik), `js-yaml`, `semver`, `terser`, `ws`, `axios`, `ua-parser-js`, `node-forge`.
+- **Üst major'a override** (yama yalnız orada): `glob`, `minimatch`, `css-select`, `css-what`.
+- **`jest-serializer-html`:** yaması olmayan `htmlparser2` 3 / `domutils` 1 zincirini getiriyordu; HTML snapshot'ı kullanmadığımız için `scripts/stubs/` altındaki boş paketle değiştirildi.
+
+`jsdom` 27.4.0 kullanılmaz (bellek sızıntısı).
 
 ## Faz 8'de düzeltilenler (2026-09-08)
 

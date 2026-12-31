@@ -227,7 +227,8 @@ describe("Sidebar", () => {
       const user = userEvent.setup();
       const onNavigate = vi.fn();
       render(<Sidebar onNavigate={onNavigate} variant="click" data={[{ key: "docs", title: "Dokümanlar", route: "https://docs.example.com", target: "_blank" }]} />);
-      const link = screen.getByRole("link", { name: "Dokümanlar (yeni sekmede açılır)" });
+      // Ad parçaları arasındaki boşluğu tarayıcıda CSS (flex/absolute) üretir; jsdom CSS yüklemediği için isteğe bağlı.
+      const link = screen.getByRole("link", { name: /^Dokümanlar ?\(yeni sekmede açılır\)$/ });
       expect(link).toHaveAttribute("rel", "noopener noreferrer");
       link.addEventListener("click", (event) => event.preventDefault());
       await user.click(link);
