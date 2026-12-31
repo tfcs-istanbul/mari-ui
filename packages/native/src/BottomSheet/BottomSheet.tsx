@@ -18,6 +18,8 @@ export interface BottomSheetProps extends SkeletonableProps {
   onClose: () => void;
   title?: React.ReactNode;
   children?: React.ReactNode;
+  /** Sabit üst bölüm (ör. arama alanı): başlığın altında; içerik kaysa da yerinde. */
+  header?: React.ReactNode;
   /** Sabit alt bölüm (ör. "Uygula" düğmesi); her durakta görünür, içerik kaysa da yerinde. */
   footer?: React.ReactNode;
   /**
@@ -61,20 +63,29 @@ function useReduceMotion() {
   return ref;
 }
 
+/** Bir açılışın değerleri: `height` durak/sürükleme, `slide` açılış-kapanış kayması (0 = yerinde). */
+interface SheetValues {
+  height: Animated.Value;
+  slide: Animated.Value;
+  /** Açılıştaki yükseklik (kaymanın ve karartmanın başlangıcı). */
+  from: number;
+}
+
 /**
- * Panelin GÖRÜNEN YÜKSEKLİĞİ canlandırılır (0 = kapalı, durak = o yükseklik).
- * Kaydırma (translateY) yerine yükseklik: her durakta panel o boya sığar —
- * alt bölüm (footer) yarım durakta da görünür, içerik görünen alanda kayar
- * (iOS sheet duraklarıyla aynı). Bedeli: native driver yok (yerleşim değişir).
+ * İki ayrı hareket:
+ * - **Açılış / kapanış:** panel baştan durağın TAM yüksekliğinde yerleşir ve
+ *   `translateY` ile kayar (native driver). Eskiden yükseklik 0'dan büyütülüyordu;
+ *   içerik ağırken (yüzlerce satır) Android'de son yükseklik yerel görünüme
+ *   ulaşmıyor, panel alt kenarda ~1pt'te takılı kalıyordu (emülatörde ölçüldü).
+ * - **Duraklar / sürükleme:** görünen yükseklik değişir (native driver yok): alt
+ *   bölüm yarım durakta da görünür, içerik görünen alanda kayar (iOS gibi).
  */
 function useSheetMotion(open: boolean, snaps: number[], initialSnap: number, onAfterClose?: () => void) {
-  // HER AÇILIŞTA TAZE değer. Kapanınca Modal içeriği sökülür; RN Animated,
-  // değeri kullanan son görünüm sökülünce değeri grafikten çözer (`__detach`:
-  // dinleyiciler silinir, bağ kopar). Aynı değerle ikinci açılışta animasyon
-  // zamanlayıcısı çalışıyor ama hiçbir kare görünüme ulaşmıyordu → panel
-  // görünmez kalıyordu (iOS simülatöründe kayıtla ölçüldü; web'de görünmez).
-  const [height, setHeightValue] = useState(() => new Animated.Value(0));
-  const fresh = useRef(height);
+  // HER AÇILIŞTA TAZE değerler. Kapanınca Modal içeriği sökülür; RN Animated,
+  // değeri kullanan son görünüm sökülünce değeri grafikten çözer (`__detach`):
+  // aynı değerle ikinci açılışta hiçbir kare görünüme ulaşmıyor, panel görünmez
+  // kalıyordu (iOS simülatöründe kayıtla ölçüldü; web'de görünmez).
+  const [values, setValues] = useState<SheetValues | null>(null);
   const current = useRef(0);
   const [mounted, setMounted] = useState(open);
   const motion = useMotionScale();
@@ -84,25 +95,32 @@ function useSheetMotion(open: boolean, snaps: number[], initialSnap: number, onA
   // Yalnız gerçekten açılmış bir panel kapanınca (ilk yüklemede değil).
   const wasOpen = useRef(false);
 
-  useEffect(() => {
-    const id = height.addListener(({ value }) => (current.current = value));
-    return () => height.removeListener(id);
-  }, [height]);
-
-  const animateTo = (to: number, done?: () => void, velocity = 0) => {
+  const slideTo = (slide: Animated.Value, to: number, done?: () => void) => {
     if (reduce.current) {
-      height.setValue(to);
+      slide.setValue(to);
       done?.();
       return;
     }
+    Animated.timing(slide, { toValue: to, duration: Math.round(OPEN_MS * motion), easing: Easing.out(Easing.cubic), useNativeDriver: Platform.OS !== "web" }).start(({ finished }) => finished && done?.());
+  };
+
+  /** Açık paneli başka durağa taşır. */
+  const animateTo = (to: number, velocity = 0) => {
+    if (!values) return;
+    if (reduce.current) {
+      values.height.setValue(to);
+      return;
+    }
     const anim = velocity
-      ? Animated.spring(height, { toValue: to, velocity: -velocity, damping: 26, stiffness: 260, overshootClamping: true, useNativeDriver: false })
-      : Animated.timing(height, { toValue: to, duration: Math.round(OPEN_MS * motion), easing: Easing.out(Easing.cubic), useNativeDriver: false });
-    anim.start(({ finished }) => finished && done?.());
+      ? Animated.spring(values.height, { toValue: to, velocity: -velocity, damping: 26, stiffness: 260, overshootClamping: true, useNativeDriver: false })
+      : Animated.timing(values.height, { toValue: to, duration: Math.round(OPEN_MS * motion), easing: Easing.out(Easing.cubic), useNativeDriver: false });
+    anim.start();
   };
 
   const unmount = () => {
     setMounted(false);
+    setValues(null);
+    current.current = 0;
     if (wasOpen.current) afterClose.current?.();
     wasOpen.current = false;
   };
@@ -110,28 +128,36 @@ function useSheetMotion(open: boolean, snaps: number[], initialSnap: number, onA
   useEffect(() => {
     if (open) {
       wasOpen.current = true;
-      const next = new Animated.Value(0);
-      fresh.current = next;
       current.current = 0;
-      setHeightValue(next);
+      setValues(null);
       setMounted(true);
       return;
     }
-    if (current.current > 0) animateTo(0, unmount);
+    if (values && current.current > 0) slideTo(values.slide, current.current, unmount);
     else unmount();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
-  // Duraklar belli olunca (açılış ya da içerik ölçüldü): başlangıç durağına büyü.
-  // Yalnız bu açılışın taze değeriyle (açılış çizimindeki eski değerle değil).
+  // Duraklar belli olunca (açılış ya da içerik ölçüldü): başlangıç durağının boyunda, ekranın altında yerleş.
   const ready = snaps.length > 0;
   useEffect(() => {
-    if (!open || !ready || height !== fresh.current) return;
-    animateTo(snaps[Math.min(initialSnap, snaps.length - 1)] ?? 0);
+    if (!open || !ready || values) return;
+    const from = snaps[Math.min(initialSnap, snaps.length - 1)] ?? 0;
+    current.current = from;
+    setValues({ height: new Animated.Value(from), slide: new Animated.Value(from), from });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, ready, height]);
+  }, [open, ready, values]);
 
-  return { height, current, mounted, animateTo };
+  // Yerleşen paneli yukarı kaydır.
+  useEffect(() => {
+    if (!values) return;
+    const id = values.height.addListener(({ value }) => (current.current = value));
+    slideTo(values.slide, 0);
+    return () => values.height.removeListener(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [values]);
+
+  return { values, current, mounted, animateTo };
 }
 
 type Motion = ReturnType<typeof useSheetMotion>;
@@ -178,7 +204,7 @@ function useSnaps(snapPoints: SnapPoint[] | undefined, screenHeight: number, mea
 function useSnapControl(motion: Motion, snaps: number[], onClose: () => void, onSnapChange?: (index: number) => void) {
   const settle = (index: number, velocity = 0) => {
     if (index < 0) return onClose();
-    motion.animateTo(snaps[index] ?? 0, undefined, velocity);
+    motion.animateTo(snaps[index] ?? 0, velocity);
     onSnapChange?.(index);
   };
   const nextSnap = () => {
@@ -186,8 +212,14 @@ function useSnapControl(motion: Motion, snaps: number[], onClose: () => void, on
     const index = snaps.findIndex((s) => s > motion.current.current + 1);
     settle(index === -1 ? 0 : index);
   };
-  const scrimOpacity = motion.height.interpolate({ inputRange: [0, snaps[0] ?? 1], outputRange: [0, 1], extrapolate: "clamp" });
-  return { settle, nextSnap, scrimOpacity };
+  // Karartma iki katman: açılış/kapanış kayması (native driver) ve sürüklenen yükseklik (JS) aynı görünümde karışamaz.
+  const { values } = motion;
+  const first = snaps[0] ?? 1;
+  const scrim = useMemo(() => ({
+    slide: values?.slide.interpolate({ inputRange: [0, Math.max(values.from, 1)], outputRange: [1, 0], extrapolate: "clamp" }) ?? 0,
+    drag: values?.height.interpolate({ inputRange: [0, first], outputRange: [0, 1], extrapolate: "clamp" }) ?? 0,
+  }), [values, first]);
+  return { settle, nextSnap, scrim };
 }
 
 /*
@@ -200,7 +232,8 @@ function useSnapControl(motion: Motion, snaps: number[], onClose: () => void, on
  */
 /** Tutamaç + başlıktan sürükleme; bırakınca durağa oturur ya da kapanır. */
 function useSheetPan(motion: Motion, snaps: number[], closable: boolean, settle: (index: number, velocity?: number) => void) {
-  const { height, current } = motion;
+  const { values, current } = motion;
+  const height = values?.height;
   const live = useRef({ snaps, closable, settle });
   live.current = { snaps, closable, settle };
   return useMemo(() => {
@@ -211,14 +244,14 @@ function useSheetPan(motion: Motion, snaps: number[], closable: boolean, settle:
       onMoveShouldSetPanResponder: (_, g) => vertical(g),
       onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
-        height.stopAnimation();
+        height?.stopAnimation();
         start = current.current;
       },
       // Yukarı çekiş yüksekliği artırır; en üst durağın üstünde direnç (yarım hız).
       onPanResponderMove: (_, g) => {
         const top = live.current.snaps[live.current.snaps.length - 1] ?? 0;
         const next = Math.max(0, start - g.dy);
-        height.setValue(next > top ? top + (next - top) / 2 : next);
+        height?.setValue(next > top ? top + (next - top) / 2 : next);
       },
       onPanResponderRelease: (_, g) => {
         const s = live.current;
@@ -308,29 +341,28 @@ function sheetHandlers(props: BottomSheetProps, safe: Partial<SafeAreaInsets> | 
 }
 
 /** Pencere yüzeyi: üst köşeler yuvarlak. Ölçümden önce içerik kadar ve görünmez (en fazla %90); sonra canlı yükseklik. */
-function sheetStyle(theme: ReturnType<typeof useTheme>, ready: boolean, height: Animated.Value, screenHeight: number, keyboard: number): StyleProp<ViewStyle> {
+function sheetStyle(theme: ReturnType<typeof useTheme>, height: Animated.Value | undefined, screenHeight: number, keyboard: number): StyleProp<ViewStyle> {
   const radius = toPx(theme.radius.xl);
   // Klavye açıkken görünen alana sığsın (KeyboardAvoidingView paneli klavye kadar iter).
   const cap = keyboard > 0 ? { maxHeight: screenHeight - keyboard - KEYBOARD_TOP_GAP } : null;
   return [
     overlaySurface(theme),
     { borderTopLeftRadius: radius, borderTopRightRadius: radius, borderBottomWidth: 0, overflow: "hidden" },
-    ready ? { height: height as unknown as number } : { maxHeight: screenHeight * 0.9, opacity: 0 },
+    height ? { height: height as unknown as number } : { maxHeight: screenHeight * 0.9, opacity: 0 },
     cap,
   ];
 }
 
 export function BottomSheet(props: Readonly<BottomSheetProps>) {
-  const { open, onClose, title, children, footer, snapPoints, initialSnap = 0, onSnapChange, closable = true, contentStyle, skeleton = false } = props;
+  const { open, onClose, title, children, header, footer, snapPoints, initialSnap = 0, onSnapChange, closable = true, contentStyle, skeleton = false } = props;
   const h = sheetHandlers(props, useSafeInsets());
   const theme = useTheme();
   const window = useWindowDimensions();
   const parts = useContentHeight(Boolean(footer));
   const measured = parts.total === undefined ? undefined : Math.min(parts.total, window.height * 0.9);
   const { fixed, snaps } = useSnaps(snapPoints, window.height, measured);
-  const ready = snaps.length > 0;
   const motion = useSheetMotion(open, snaps, initialSnap, props.onAfterClose);
-  const { settle, nextSnap, scrimOpacity } = useSnapControl(motion, snaps, onClose, onSnapChange);
+  const { settle, nextSnap, scrim } = useSnapControl(motion, snaps, onClose, onSnapChange);
   const pan = useSheetPan(motion, snaps, closable, settle);
   const keyboard = useKeyboardHeight();
 
@@ -342,24 +374,31 @@ export function BottomSheet(props: Readonly<BottomSheetProps>) {
 
   return (
     <RNModal transparent visible={motion.mounted} animationType="none" statusBarTranslucent onRequestClose={h.onRequestClose}>
-      <Animated.View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: scrimColor(theme), opacity: scrimOpacity }}>
-        <Pressable accessible={false} style={{ flex: 1 }} onPress={h.onMaskPress} />
+      <Animated.View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0, opacity: scrim.slide }}>
+        <Animated.View style={{ flex: 1, backgroundColor: scrimColor(theme), opacity: scrim.drag }}>
+          <Pressable accessible={false} style={{ flex: 1 }} onPress={h.onMaskPress} />
+        </Animated.View>
       </Animated.View>
       {/* Android'de de "padding": edge-to-edge pencerede `adjustResize` Modal'ı küçültmez, panel klavye altında kalıyordu. Pencere küçülen kurulumlarda örtüşme 0 çıkar, çift itmez. */}
       <KeyboardAvoidingView behavior="padding" pointerEvents="box-none" style={{ flex: 1, justifyContent: "flex-end" }}>
-        <Animated.View
-          accessibilityViewIsModal
-          aria-modal
-          accessibilityLabel={h.label}
-          onAccessibilityEscape={onClose}
-          style={sheetStyle(theme, ready, motion.height, window.height, keyboard)}
-        >
-          {/* Sürükleme yalnız tutamaç + başlıktan: içerikteki kaydırma bozulmasın. */}
-          <View {...pan.panHandlers} onLayout={(e) => parts.setHeader(e.nativeEvent.layout.height)}>
-            <SheetHeader title={title} skeleton={skeleton} multiSnap={snaps.length > 1} onHandlePress={nextSnap} />
-          </View>
-          <SheetBody sized={ready} skeleton={skeleton} bottom={footer ? 12 : h.inset} style={contentStyle} onContentHeight={parts.setContent}>{children}</SheetBody>
-          <SheetFooter inset={h.inset} onHeight={parts.setFooter}>{footer}</SheetFooter>
+        <Animated.View style={{ transform: [{ translateY: motion.values?.slide ?? 0 }] }}>
+          <Animated.View
+            accessibilityViewIsModal
+            aria-modal
+            accessibilityLabel={h.label}
+            onAccessibilityEscape={onClose}
+            style={sheetStyle(theme, motion.values?.height, window.height, keyboard)}
+          >
+            {/* Sürükleme yalnız tutamaç + başlıktan: içerikteki kaydırma bozulmasın. */}
+            <View onLayout={(e) => parts.setHeader(e.nativeEvent.layout.height)}>
+              <View {...pan.panHandlers}>
+                <SheetHeader title={title} skeleton={skeleton} multiSnap={snaps.length > 1} onHandlePress={nextSnap} />
+              </View>
+              {header == null ? null : <View style={{ paddingHorizontal: 20, paddingBottom: 12 }}>{header}</View>}
+            </View>
+            <SheetBody sized={motion.values !== null} skeleton={skeleton} bottom={footer ? 12 : h.inset} style={contentStyle} onContentHeight={parts.setContent}>{children}</SheetBody>
+            <SheetFooter inset={h.inset} onHeight={parts.setFooter}>{footer}</SheetFooter>
+          </Animated.View>
         </Animated.View>
       </KeyboardAvoidingView>
     </RNModal>
