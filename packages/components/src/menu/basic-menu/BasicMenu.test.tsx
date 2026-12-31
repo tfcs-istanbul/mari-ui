@@ -176,7 +176,8 @@ describe("BasicMenu", () => {
       const docs = screen.getByRole("link", { name: /Dokümanlar/ });
       expect(docs).toHaveAttribute("target", "_blank");
       expect(docs).toHaveAttribute("rel", "noopener noreferrer");
-      expect(docs).toHaveAccessibleName("Dokümanlar (yeni sekmede açılır)");
+      // Ad parçaları arasındaki boşluğu tarayıcıda CSS (flex/absolute) üretir; jsdom CSS yüklemediği için isteğe bağlı.
+      expect(docs).toHaveAccessibleName(/^Dokümanlar ?\(yeni sekmede açılır\)$/);
       expect(screen.getByRole("link", { name: "Blog" })).not.toHaveAttribute("target");
 
       for (const name of [/Dokümanlar/, "Blog", "GitHub"]) {

@@ -135,7 +135,8 @@ describe("Tabs", () => {
 
   it("count rozeti sekme adının parçası olarak okunur", () => {
     setup();
-    expect(screen.getByRole("tab", { name: "Sekme 3 4" })).toBeInTheDocument();
+    // Ad parçaları arasındaki boşluğu tarayıcıda CSS (flex/absolute) üretir; jsdom CSS yüklemediği için isteğe bağlı.
+    expect(screen.getByRole("tab", { name: /^Sekme 3 ?4$/ })).toBeInTheDocument();
   });
 
   it.each([
