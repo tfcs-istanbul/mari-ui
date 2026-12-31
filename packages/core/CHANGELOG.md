@@ -1,5 +1,11 @@
 # @mari-ui/core
 
+## 0.6.5
+
+### Patch Changes
+
+- @mari-ui/tokens@0.6.5
+
 ## 0.6.4
 
 ### Patch Changes

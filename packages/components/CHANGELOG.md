@@ -1,5 +1,13 @@
 # @mari-ui/components
 
+## 0.6.5
+
+### Patch Changes
+
+- 9af1a22: Güvenlik: geliştirme ve derleme bağımlılıkları yamalı sürümlere çekildi (next 16.5.3, vite 8.4.6, expo 57.0.34, jsdom 29.1.1, pnpm 12.31; `pnpm audit`: 0 bulgu). Bileşen API'sinde değişiklik yok.
+- @mari-ui/core@0.6.5
+  - @mari-ui/tokens@0.6.5
+
 ## 0.6.4
 
 ### Patch Changes
