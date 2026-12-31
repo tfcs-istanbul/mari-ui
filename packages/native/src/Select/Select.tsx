@@ -367,24 +367,22 @@ export function Select(props: SelectProps) {
         title={sheetTitle}
         // Arama varken süzme yüksekliği oynatmasın: sabit uzun durak.
         snapPoints={showSearch ? SEARCH_SNAPS : undefined}
+        header={showSearch ? (
+          <SearchInput
+            placeholder="Ara"
+            value={search}
+            onChangeText={(t) => {
+              setSearch(t);
+              onSearch?.(t);
+            }}
+            allowClear
+            // Serbest metinde klavyenin "bitti"si yazılanı seçer; aramayı kendisi açtıysa odakla gelir.
+            {...freeTextSearchProps(allowFreeText, () => pickFreeText())}
+            accessibilityLabel={`${plain(sheetTitle) ?? "Seçenekler"} içinde ara`}
+          />
+        ) : undefined}
         footer={multiple ? <Button block onPress={() => setOpen(false)}>{values.length ? `Tamam (${values.length})` : "Tamam"}</Button> : undefined}
       >
-        {showSearch ? (
-          <View style={{ paddingBottom: 8 }}>
-            <SearchInput
-              placeholder="Ara"
-              value={search}
-              onChangeText={(t) => {
-                setSearch(t);
-                onSearch?.(t);
-              }}
-              allowClear
-              // Serbest metinde klavyenin "bitti"si yazılanı seçer; aramayı kendisi açtıysa odakla gelir.
-              {...freeTextSearchProps(allowFreeText, () => pickFreeText())}
-              accessibilityLabel={`${plain(sheetTitle) ?? "Seçenekler"} içinde ara`}
-            />
-          </View>
-        ) : null}
         {freeText ? <FreeTextRow text={freeText} label={freeTextLabel(freeText)} onPress={pickFreeText} /> : null}
         <OptionList sections={buildSections(panel.items, search)} loading={loading} notFoundContent={panel.empty} values={values} multiple={multiple} onChoose={choose} render={optionRender} />
       </BottomSheet>

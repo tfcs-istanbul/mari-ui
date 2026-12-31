@@ -5,7 +5,7 @@ import { BottomSheet, type BottomSheetProps } from "./BottomSheet";
 import { Button } from "../Button";
 import { Checkbox } from "../Checkbox";
 import { Divider } from "../Divider";
-import { Input } from "../Input";
+import { Input, SearchInput } from "../Input";
 import { ListItem, List, ListItemMeta } from "../List";
 import { Segmented } from "../Segmented";
 import { Text, Title } from "../Typography";
@@ -137,6 +137,39 @@ export const Comments: Story = {
       )}
     </Trigger>
   ),
+};
+
+const CITIES = ["Adana", "Ankara", "Antalya", "Aydın", "Balıkesir", "Bursa", "Denizli", "Diyarbakır", "Edirne", "Erzurum", "Eskişehir", "Gaziantep", "İstanbul", "İzmir", "Kayseri", "Konya", "Malatya", "Mersin", "Muğla", "Samsun", "Trabzon", "Van"];
+
+function CitySearchDemo() {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const q = query.toLocaleLowerCase("tr");
+  const cities = CITIES.filter((c) => c.toLocaleLowerCase("tr").includes(q));
+  return (
+    <>
+      <Button onPress={() => setOpen(true)}>Şehir seç</Button>
+      <BottomSheet open={open} onClose={() => setOpen(false)} title="Şehir seç" snapPoints={["90%"]} header={<SearchInput accessibilityLabel="Şehir ara" placeholder="Şehir ara" value={query} onChangeText={setQuery} />}>
+        {cities.map((c) => <Button key={c} variant="ghost" color="neutral" onPress={() => setOpen(false)} style={{ justifyContent: "flex-start" }}>{c}</Button>)}
+      </BottomSheet>
+    </>
+  );
+}
+
+export const StickySearch: Story = {
+  name: "Sabit Arama (header)",
+  ...storyDoc("Arama alanı `header`da: başlığın altında sabit durur, liste altında kayar.", `<BottomSheet
+  open={open}
+  onClose={close}
+  title="Şehir seç"
+  snapPoints={["90%"]}
+  header={<SearchInput placeholder="Şehir ara" value={query} onChangeText={setQuery} />}
+>
+  {cities.map((city) => (
+    <Button key={city} variant="ghost" onPress={() => select(city)}>{city}</Button>
+  ))}
+</BottomSheet>`),
+  render: () => <CitySearchDemo />,
 };
 
 export const Skeleton: Story = {

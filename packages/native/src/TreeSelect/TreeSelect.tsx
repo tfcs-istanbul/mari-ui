@@ -426,22 +426,20 @@ export function TreeSelect(props: TreeSelectProps) {
         title={sheetTitle}
         // Seviyeler arası gezinirken / süzerken panel zıplamasın: sabit uzun durak.
         snapPoints={SNAPS}
+        header={showSearch ? (
+          <SearchInput
+            placeholder="Ara"
+            value={query}
+            onChangeText={(t) => {
+              setQuery(t);
+              onSearch?.(t);
+            }}
+            allowClear
+            accessibilityLabel={`${typeof sheetTitle === "string" ? sheetTitle : "Seçenekler"} içinde ara`}
+          />
+        ) : undefined}
         footer={multiple ? <Button block onPress={() => setOpen(false)}>{values.length ? `Tamam (${values.length})` : "Tamam"}</Button> : undefined}
       >
-        {showSearch ? (
-          <View style={{ paddingBottom: 8 }}>
-            <SearchInput
-              placeholder="Ara"
-              value={query}
-              onChangeText={(t) => {
-                setQuery(t);
-                onSearch?.(t);
-              }}
-              allowClear
-              accessibilityLabel={`${typeof sheetTitle === "string" ? sheetTitle : "Seçenekler"} içinde ara`}
-            />
-          </View>
-        ) : null}
         {panel}
       </BottomSheet>
     </>
