@@ -1,5 +1,13 @@
 # @mari-ui/native
 
+## 0.6.6
+
+### Patch Changes
+
+- be1a191: BottomSheet: Android'de ağır içerikli panel (yüzlerce satır) alt kenarda takılı kalıyordu; açılış/kapanış artık native `translateY` ile. Yeni `header` prop'u: içerik kaysa da yerinde duran üst bölüm (ör. arama). Select ve TreeSelect aramaları da artık sabit.
+- @mari-ui/core@0.6.6
+  - @mari-ui/tokens@0.6.6
+
 ## 0.6.5
 
 ### Patch Changes
